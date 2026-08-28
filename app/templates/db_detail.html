@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ snapshot.db_name }} — KPI Detail</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --navy:#1F3864; --blue:#2F5496; --accent:#4A90D9;
+      --critical:#FF4444; --warning:#FFA500; --ok:#00B050;
+      --bg:#F0F4F8; --card:#FFFFFF; --text:#2D3748; --muted:#718096;
+      --border:#E2E8F0; --radius:10px;
+    }
+    body { font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); }
+    header {
+      background:linear-gradient(135deg,var(--navy),var(--blue));
+      color:#fff; padding:0 2rem; display:flex; align-items:center;
+      justify-content:space-between; height:64px; box-shadow:0 2px 8px rgba(0,0,0,.25);
+    }
+    .logo { font-size:1.1rem; font-weight:700; }
+    .logo span { color:#7EC8E3; }
+    a.back { color:rgba(255,255,255,.8); text-decoration:none; font-size:.88rem; }
+    a.back:hover { color:#fff; }
+
+    main { max-width:1300px; margin:0 auto; padding:2rem 1.5rem; }
+    .page-title { font-size:1.5rem; font-weight:700; color:var(--navy); }
+    .page-sub   { color:var(--muted); font-size:.88rem; margin-bottom:1.75rem; }
+
+    .badge {
+      display:inline-block; padding:.25rem .75rem; border-radius:99px;
+      font-size:.8rem; font-weight:700; margin-left:.5rem;
+    }
+    .CRITICAL { background:#FFE5E5; color:var(--critical); }
+    .WARNING  { background:#FFF3CD; color:var(--warning); }
+    .OK       { background:#E5F7ED; color:var(--ok); }
+    .FAILED   { background:#FFE5E5; color:var(--critical); }
+    .BROKEN   { background:#FFE5E5; color:var(--critical); }
+    .SUCCESS  { background:#E5F7ED; color:var(--ok); }
+    .RUNNING  { background:#FFF3CD; color:var(--warning); }
+    .INFO     { background:#E8F4FD; color:var(--accent); }
+
+    .section { margin-bottom:2rem; }
+    .section-title { font-size:1.05rem; font-weight:700; color:var(--navy); margin-bottom:.75rem; }
+
+    .card { background:var(--card); border-radius:var(--radius);
+            box-shadow:0 1px 4px rgba(0,0,0,.08); overflow:hidden; }
+
+    table { width:100%; border-collapse:collapse; font-size:.85rem; }
+    th { background:var(--navy); color:#fff; padding:.6rem .9rem; text-align:left;
+         font-size:.78rem; letter-spacing:.04em; }
+    td { padding:.55rem .9rem; border-bottom:1px solid var(--border); }
+    tr:last-child td { border-bottom:none; }
+    tr:nth-child(even) td { background:#F7FAFC; }
+    tr:hover td { background:#EBF4FF; }
+
+    .prog-bar { background:var(--border); border-radius:99px; height:8px; width:120px; }
+    .prog-fill { height:100%; border-radius:99px; }
+
+    .chart-wrap { padding:1.25rem; }
+    canvas { max-height:220px; }
+
+    footer { text-align:center; padding:2rem; color:var(--muted); font-size:.82rem; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="logo">Oracle DB <span>KPI Platform</span></div>
+  <a href="/" class="back">← All Databases</a>
+</header>
+
+<main>
+  <p class="page-title">
+    {{ snapshot.db_name }}
+    <span class="badge {{ snapshot.overall_status }}">{{ snapshot.overall_status }}</span>
+  </p>
+  <p class="page-sub">{{ snapshot.environment }} &nbsp;·&nbsp; Last updated: {{ snapshot.generated_at }}</p>
+
+  <!-- Tablespace Usage -->
+  <div class="section">
+    <p class="section-title">Tablespace Usage</p>
+    <div class="card">
+      <table>
+        <thead><tr>
+          <th>Tablespace</th><th>Total (MB)</th><th>Used (MB)</th>
+          <th>Free (MB)</th><th>Used %</th><th>Visual</th><th>Status</th>
+        </tr></thead>
+        <tbody>
+        {% for ts in snapshot.tablespace %}
+        <tr>
+          <td><strong>{{ ts.tablespace }}</strong></td>
+          <td>{{ ts.total_mb }}</td>
+          <td>{{ ts.used_mb }}</td>
+          <td>{{ ts.free_mb }}</td>
+          <td>{{ ts.used_pct }}%</td>
+          <td>
+            <div class="prog-bar">
+              <div class="prog-fill" style="width:{{ ts.used_pct }}%;
+                background:{{ '#FF4444' if ts.used_pct>=90 else '#FFA500' if ts.used_pct>=75 else '#00B050' }}">
+              </div>
+            </div>
+          </td>
+          <td><span class="badge {{ ts.status }}">{{ ts.status }}</span></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Workload Chart -->
+  <div class="section">
+    <p class="section-title">Workload — Last 24 Hours</p>
+    <div class="card chart-wrap">
+      <canvas id="workloadChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Long Running Queries -->
+  <div class="section">
+    <p class="section-title">Long Running Queries
+      {% if snapshot.long_queries %}
+        <span class="badge WARNING">{{ snapshot.long_queries|length }} active</span>
+      {% else %}
+        <span class="badge OK">None</span>
+      {% endif %}
+    </p>
+    <div class="card">
+      {% if snapshot.long_queries %}
+      <table>
+        <thead><tr>
+          <th>Session ID</th><th>Username</th><th>Elapsed</th>
+          <th>Machine</th><th>SQL Preview</th><th>Status</th>
+        </tr></thead>
+        <tbody>
+        {% for q in snapshot.long_queries %}
+        <tr>
+          <td>{{ q.session_id }}</td>
+          <td>{{ q.username }}</td>
+          <td><strong>{{ q.elapsed_hms }}</strong></td>
+          <td>{{ q.machine }}</td>
+          <td style="font-family:monospace;font-size:.78rem;max-width:300px">{{ q.sql_text[:80] }}...</td>
+          <td><span class="badge {{ q.status }}">{{ q.status }}</span></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p style="padding:1.25rem;color:var(--ok);font-weight:600">✓ No long-running queries detected.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Job Status -->
+  <div class="section">
+    <p class="section-title">Scheduled Job Status</p>
+    <div class="card">
+      <table>
+        <thead><tr>
+          <th>Job Name</th><th>Status</th><th>Last Run</th>
+          <th>Duration (sec)</th><th>Error</th>
+        </tr></thead>
+        <tbody>
+        {% for j in snapshot.jobs %}
+        <tr>
+          <td><strong>{{ j.job_name }}</strong></td>
+          <td><span class="badge {{ j.status }}">{{ j.status }}</span></td>
+          <td>{{ j.last_run }}</td>
+          <td>{{ j.duration_sec or '—' }}</td>
+          <td style="font-size:.8rem;color:var(--critical)">{{ j.error_msg or '—' }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- User R/W Stats -->
+  <div class="section">
+    <p class="section-title">Top User Read / Write Activity</p>
+    <div class="card">
+      <table>
+        <thead><tr>
+          <th>Username</th><th>Logical Reads</th><th>Physical Reads</th>
+          <th>Writes</th><th>Peak Hour</th><th>Sessions Today</th><th>Top Operation</th>
+        </tr></thead>
+        <tbody>
+        {% for u in snapshot.user_rw %}
+        <tr>
+          <td><strong>{{ u.username }}</strong></td>
+          <td>{{ "{:,}".format(u.logical_reads) }}</td>
+          <td>{{ "{:,}".format(u.physical_reads) }}</td>
+          <td>{{ "{:,}".format(u.writes) }}</td>
+          <td>{{ u.peak_hour }}</td>
+          <td>{{ u.sessions_today }}</td>
+          <td>{{ u.top_operation }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<footer>Oracle DB KPI Automation Platform &nbsp;·&nbsp; {{ snapshot.db_name }} Detail View</footer>
+
+<script>
+const workload = {{ snapshot.workload | tojson }};
+new Chart(document.getElementById('workloadChart'), {
+  type: 'line',
+  data: {
+    labels: workload.map(w => w.timestamp),
+    datasets: [
+      {
+        label: 'CPU %',
+        data: workload.map(w => w.cpu_pct),
+        borderColor: '#2F5496', backgroundColor: 'rgba(47,84,150,.1)',
+        fill: true, tension: 0.4, yAxisID: 'y'
+      },
+      {
+        label: 'Active Sessions',
+        data: workload.map(w => w.active_sessions),
+        borderColor: '#FFA500', backgroundColor: 'transparent',
+        tension: 0.4, yAxisID: 'y1'
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    scales: {
+      y:  { min: 0, max: 100, ticks: { callback: v => v + '%' }, position: 'left' },
+      y1: { min: 0, position: 'right', grid: { drawOnChartArea: false } }
+    }
+  }
+});
+</script>
+</body>
+</html>

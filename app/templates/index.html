@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Oracle DB KPI Platform</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy:    #1F3864;
+      --blue:    #2F5496;
+      --accent:  #4A90D9;
+      --critical:#FF4444;
+      --warning: #FFA500;
+      --ok:      #00B050;
+      --bg:      #F0F4F8;
+      --card:    #FFFFFF;
+      --text:    #2D3748;
+      --muted:   #718096;
+      --border:  #E2E8F0;
+      --radius:  10px;
+    }
+
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg);
+           color: var(--text); min-height: 100vh; }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, var(--navy) 0%, var(--blue) 100%);
+      color: #fff; padding: 0 2rem;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 64px; box-shadow: 0 2px 8px rgba(0,0,0,.25);
+    }
+    .logo { font-size: 1.15rem; font-weight: 700; letter-spacing: .04em; }
+    .logo span { color: #7EC8E3; }
+    .header-actions { display: flex; gap: .75rem; }
+    .btn {
+      padding: .45rem 1rem; border-radius: 6px; font-size: .82rem;
+      font-weight: 600; cursor: pointer; text-decoration: none;
+      border: none; transition: opacity .15s;
+    }
+    .btn:hover { opacity: .85; }
+    .btn-outline { background: transparent; border: 1.5px solid rgba(255,255,255,.6); color: #fff; }
+    .btn-primary { background: var(--accent); color: #fff; }
+
+    /* ── Main ── */
+    main { max-width: 1400px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+    .page-title { font-size: 1.5rem; font-weight: 700; color: var(--navy); margin-bottom: .25rem; }
+    .page-sub   { color: var(--muted); font-size: .9rem; margin-bottom: 1.75rem; }
+
+    /* ── KPI cards ── */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2rem; }
+    .kpi-card {
+      background: var(--card); border-radius: var(--radius);
+      padding: 1.25rem 1.5rem; box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      border-left: 5px solid var(--accent);
+    }
+    .kpi-card.critical { border-left-color: var(--critical); }
+    .kpi-card.warning  { border-left-color: var(--warning); }
+    .kpi-card.ok       { border-left-color: var(--ok); }
+    .kpi-val  { font-size: 2.4rem; font-weight: 800; line-height: 1; }
+    .kpi-label{ font-size: .82rem; color: var(--muted); margin-top: .35rem; text-transform: uppercase; letter-spacing: .06em; }
+
+    /* ── DB grid ── */
+    .section-title { font-size: 1.1rem; font-weight: 700; color: var(--navy); margin-bottom: 1rem; }
+    .db-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+
+    .db-card {
+      background: var(--card); border-radius: var(--radius);
+      padding: 1.25rem; box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      text-decoration: none; color: inherit;
+      border-top: 4px solid var(--ok);
+      transition: transform .15s, box-shadow .15s;
+      display: block;
+    }
+    .db-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.12); }
+    .db-card.CRITICAL { border-top-color: var(--critical); }
+    .db-card.WARNING  { border-top-color: var(--warning); }
+    .db-card.OK       { border-top-color: var(--ok); }
+
+    .db-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: .75rem; }
+    .db-name   { font-weight: 700; font-size: 1rem; color: var(--navy); }
+    .db-env    { font-size: .75rem; color: var(--muted); background: var(--bg);
+                 padding: .2rem .55rem; border-radius: 99px; }
+
+    .status-badge {
+      display: inline-block; padding: .2rem .65rem; border-radius: 99px;
+      font-size: .75rem; font-weight: 700; margin-bottom: .75rem;
+    }
+    .status-badge.CRITICAL { background: #FFE5E5; color: var(--critical); }
+    .status-badge.WARNING  { background: #FFF3CD; color: var(--warning); }
+    .status-badge.OK       { background: #E5F7ED; color: var(--ok); }
+
+    .db-metrics { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .5rem; }
+    .metric { text-align: center; }
+    .metric-val   { font-size: 1.3rem; font-weight: 700; }
+    .metric-label { font-size: .7rem; color: var(--muted); text-transform: uppercase; }
+    .metric-val.red    { color: var(--critical); }
+    .metric-val.orange { color: var(--warning); }
+    .metric-val.green  { color: var(--ok); }
+
+    /* ── Chart section ── */
+    .chart-card {
+      background: var(--card); border-radius: var(--radius);
+      padding: 1.5rem; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 2rem;
+    }
+    canvas { max-height: 260px; }
+
+    /* ── Footer ── */
+    footer { text-align: center; padding: 2rem; color: var(--muted); font-size: .82rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Oracle DB <span>KPI Platform</span></div>
+  <div class="header-actions">
+    <a href="/download/excel" class="btn btn-outline">⬇ Excel Report</a>
+    <a href="/download/pptx"  class="btn btn-primary">⬇ PowerPoint</a>
+  </div>
+</header>
+
+<main>
+  <p class="page-title">Database Health Dashboard</p>
+  <p class="page-sub">Monitoring {{ summary.total_dbs }} Oracle instances — last updated {{ summary.generated_at }}</p>
+
+  <!-- KPI Summary Cards -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-val">{{ summary.total_dbs }}</div>
+      <div class="kpi-label">Databases Monitored</div>
+    </div>
+    <div class="kpi-card critical">
+      <div class="kpi-val" style="color:var(--critical)">{{ summary.critical }}</div>
+      <div class="kpi-label">Critical</div>
+    </div>
+    <div class="kpi-card warning">
+      <div class="kpi-val" style="color:var(--warning)">{{ summary.warning }}</div>
+      <div class="kpi-label">Warning</div>
+    </div>
+    <div class="kpi-card ok">
+      <div class="kpi-val" style="color:var(--ok)">{{ summary.healthy }}</div>
+      <div class="kpi-label">Healthy</div>
+    </div>
+  </div>
+
+  <!-- DB Cards -->
+  <p class="section-title">Database Instances</p>
+  <div class="db-grid">
+    {% for snap in summary.snapshots %}
+    <a href="/db/{{ snap.db_name }}" class="db-card {{ snap.overall_status }}">
+      <div class="db-header">
+        <span class="db-name">{{ snap.db_name }}</span>
+        <span class="db-env">{{ snap.environment }}</span>
+      </div>
+      <span class="status-badge {{ snap.overall_status }}">{{ snap.overall_status }}</span>
+      <div class="db-metrics">
+        {% set ts_crit = snap.tablespace | selectattr('status','eq','CRITICAL') | list | length %}
+        {% set ts_warn = snap.tablespace | selectattr('status','eq','WARNING')  | list | length %}
+        {% set job_fail= snap.jobs | selectattr('status','in',['FAILED','BROKEN']) | list | length %}
+        <div class="metric">
+          <div class="metric-val {{ 'red' if ts_crit else 'orange' if ts_warn else 'green' }}">
+            {{ ts_crit }}
+          </div>
+          <div class="metric-label">TS Critical</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val {{ 'red' if job_fail else 'green' }}">{{ job_fail }}</div>
+          <div class="metric-label">Job Fails</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val {{ 'red' if snap.long_queries else 'green' }}">
+            {{ snap.long_queries | length }}
+          </div>
+          <div class="metric-label">Long Queries</div>
+        </div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+
+  <!-- Workload Chart (aggregate) -->
+  <p class="section-title">Aggregate CPU Load — Last 24 Hours</p>
+  <div class="chart-card">
+    <canvas id="workloadChart"></canvas>
+  </div>
+</main>
+
+<footer>Oracle DB KPI Automation Platform &nbsp;·&nbsp; Generic Demo Build &nbsp;·&nbsp; github.com/surya-teja0518</footer>
+
+<script>
+  // Build aggregate workload from first DB's timestamps
+  const snapshots = {{ summary.snapshots | tojson }};
+  const labels = snapshots[0].workload.map(w => w.timestamp);
+
+  // Average CPU across all DBs per hour
+  const avgCpu = labels.map((_, i) =>
+    Math.round(snapshots.reduce((sum, s) => sum + s.workload[i].cpu_pct, 0) / snapshots.length)
+  );
+
+  new Chart(document.getElementById('workloadChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Avg CPU %',
+        data: avgCpu,
+        borderColor: '#2F5496',
+        backgroundColor: 'rgba(47,84,150,.12)',
+        fill: true,
+        tension: 0.4,
+        pointRadius: 3,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { min: 0, max: 100, ticks: { callback: v => v + '%' } }
+      }
+    }
+  });
+</script>
+</body>
+</html>
