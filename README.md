@@ -1,6 +1,6 @@
 # Oracle DB KPI Automation Platform
 
-> **From 20–30 hours of manual DBA reporting per week to zero — fully automated.**
+> **From 15–20 hours of manual DBA reporting per week to zero — fully automated.**
 
 A production-grade Python automation platform that monitors **8 Oracle database instances**, generates KPI dashboards, Excel reports, and PowerPoint decks on a daily schedule — replacing a manual, error-prone reporting workflow entirely.
 
@@ -12,7 +12,7 @@ DBA teams managing multiple Oracle databases face a painful weekly cycle:
 
 - Manually querying tablespace usage, active sessions, and job statuses across every DB
 - Copying numbers into Excel, building slides for management review
-- Repeating this every single day — consuming 20–30 hours of skilled DBA time per week
+- Repeating this every single day — consuming 15–20 hours of skilled DBA time per week
 - Reports arriving late, containing human errors, with no historical trend visibility
 
 **This platform eliminates that entire workflow.**
@@ -139,7 +139,7 @@ All credentials are read from environment variables — never hardcoded.
 
 | Metric | Before | After |
 |--------|--------|-------|
-| Reporting time/week | 20–30 hours | ~0 hours |
+| Reporting time/week | 15–20 hours | ~0 hours |
 | Report accuracy | Manual, error-prone | Automated, consistent |
 | Delivery time | Next morning (delayed) | Daily 07:00 auto-delivery |
 | Visibility | Single snapshot | 24-hour trend tracking |
